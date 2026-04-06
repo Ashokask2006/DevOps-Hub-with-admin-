@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Agile & DevOps Tools Hub | Admin can add tools</title>
+  <!-- Tailwind CSS + Font Awesome + Google Fonts -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Inter', sans-serif; transition: background 0.2s, color 0.2s; }
+    body { transition: background 0.25s; }
+    .card-hover { transition: transform 0.2s, box-shadow 0.2s; }
+    .card-hover:hover { transform: translateY(-6px); box-shadow: 0 20px 25px -12px rgba(0,0,0,0.15); }
+    .filter-chip-active { background-color: #3b82f6; color: white; box-shadow: 0 2px 6px rgba(59,130,246,0.3); }
+    .filter-chip-inactive { background-color: #f1f5f9; color: #1e293b; }
+    .dark .filter-chip-inactive { background-color: #334155; color: #e2e8f0; }
+    .heart-active { color: #ef4444; }
+    .heart-inactive { color: #94a3b8; }
+    .dark .heart-inactive { color: #64748b; }
+    .fade-in { animation: fadeIn 0.3s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px);} to { opacity: 1; transform: translateY(0);} }
+    .admin-modal { transition: opacity 0.2s; }
+  </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100">
+
+  <!-- NAVIGATION -->
+  <nav class="sticky top-0 z-30 bg-white/80 dark:bg-gray-800/80 backdrop-blur-md border-b border-gray-200 dark:border-gray-700 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex justify-between items-center h-16">
+        <div class="flex items-center space-x-2">
+          <i class="fas fa-code-branch text-blue-600 dark:text-blue-400 text-2xl"></i>
+          <span class="font-bold text-xl tracking-tight bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">DevOps Hub</span>
+        </div>
+        <div class="flex items-center gap-2 sm:gap-4">
+          <button id="homeNavBtn" class="text-gray-700 dark:text-gray-200 hover:text-blue-600"><i class="fas fa-home"></i><span class="hidden sm:inline ml-1"> Home</span></button>
+          <button id="favoritesNavBtn" class="text-gray-700 dark:text-gray-200 hover:text-red-500"><i class="fas fa-heart"></i><span class="hidden sm:inline ml-1"> Favorites</span></button>
+          <button id="adminBtn" class="text-gray-700 dark:text-gray-200 hover:text-amber-500"><i class="fas fa-user-shield"></i><span class="hidden sm:inline ml-1"> Admin</span></button>
+          <button id="darkModeToggle" class="p-2 rounded-full bg-gray-100 dark:bg-gray-700"><i id="darkIcon" class="fas fa-moon"></i></button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <!-- LIST VIEW -->
+    <div id="listView">
+      <div class="flex flex-wrap justify-between items-center gap-4 mb-6">
+        <h1 class="text-2xl md:text-3xl font-bold"><i class="fas fa-toolbox text-blue-500 mr-2"></i>Agile & DevOps Tools</h1>
+        <span class="text-sm bg-gray-200 dark:bg-gray-700 rounded-full px-3 py-1"><span id="resultCount">0</span> tools</span>
+      </div>
+      <div class="flex flex-col md:flex-row gap-4 mb-6">
+        <div class="relative flex-1">
+          <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+          <input type="text" id="searchInput" placeholder="Search by tool name..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus:ring-2 focus:ring-blue-500">
+        </div>
+        <button id="clearFiltersBtn" class="px-4 py-2 rounded-lg bg-gray-200 dark:bg-gray-700 hover:bg-gray-300"><i class="fas fa-eraser"></i> Clear</button>
+      </div>
+      <div id="categoryFiltersContainer" class="flex flex-wrap gap-2 mb-8"></div>
+      <div id="toolsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 fade-in"></div>
+      <div id="noResultsMsg" class="text-center py-12 hidden"><i class="fas fa-search text-5xl text-gray-400 mb-3"></i><p>No tools match your criteria.</p></div>
+    </div>
+
+    <!-- DETAIL VIEW -->
+    <div id="detailView" class="hidden fade-in">
+      <button id="backToListBtn" class="mb-6 inline-flex items-center gap-2 px-5 py-2.5 bg-gray-200 dark:bg-gray-700 rounded-xl hover:bg-gray-300"><i class="fas fa-arrow-left"></i> Back</button>
+      <div id="detailContent" class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-6 md:p-8"></div>
+    </div>
+  </main>
+
+  <!-- ADMIN MODAL (hidden by default) -->
+  <div id="adminModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden transition-all">
+    <div class="bg-white dark:bg-gray-800 rounded-2xl max-w-md w-full mx-4 p-6 shadow-2xl">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-2xl font-bold"><i class="fas fa-plus-circle text-green-500 mr-2"></i>Add New Tool</h2>
+        <button id="closeModalBtn" class="text-gray-500 hover:text-gray-700 text-2xl">&times;</button>
+      </div>
+      <form id="addToolForm">
+        <div class="mb-3"><label class="block text-sm font-medium">Tool Name *</label><input type="text" id="toolName" required class="w-full p-2 border rounded-lg dark:bg-gray-700"></div>
+        <div class="mb-3"><label class="block text-sm font-medium">FontAwesome Icon (e.g., fab fa-docker)</label><input type="text" id="toolIcon" placeholder="fab fa-jenkins" class="w-full p-2 border rounded-lg dark:bg-gray-700"></div>
+        <div class="mb-3"><label class="block text-sm font-medium">Category *</label><input type="text" id="toolCategory" required placeholder="CI/CD, Monitoring, etc." class="w-full p-2 border rounded-lg dark:bg-gray-700"></div>
+        <div class="mb-3"><label class="block text-sm font-medium">Short Description *</label><textarea id="toolShortDesc" rows="2" required class="w-full p-2 border rounded-lg dark:bg-gray-700"></textarea></div>
+        <div class="mb-3"><label class="block text-sm font-medium">Full Description</label><textarea id="toolFullDesc" rows="3" class="w-full p-2 border rounded-lg dark:bg-gray-700"></textarea></div>
+        <div class="mb-4"><label class="block text-sm font-medium">Official Website URL *</label><input type="url" id="toolUrl" required class="w-full p-2 border rounded-lg dark:bg-gray-700"></div>
+        <div class="flex gap-3">
+          <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex-1"><i class="fas fa-save"></i> Add Tool</button>
+          <button type="button" id="resetDefaultBtn" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg"><i class="fas fa-undo-alt"></i> Reset to Default</button>
+        </div>
+      </form>
+      <p class="text-xs text-gray-500 mt-4 text-center">🔐 Admin tools are saved in your browser (localStorage). No backend needed.</p>
+    </div>
+  </div>
+
+  <script>
+    // ----------------------------- DEFAULT TOOLS (built-in) -----------------------------
+    const DEFAULT_TOOLS = [
+      { id: 1, name: "Jenkins", logoIcon: "fab fa-jenkins", category: "CI/CD", shortDesc: "Open-source automation server for CI/CD pipelines.", fullDesc: "Jenkins is the leading open-source automation server with hundreds of plugins.", websiteUrl: "https://jenkins.io", officialUrl: "https://jenkins.io" },
+      { id: 2, name: "Docker", logoIcon: "fab fa-docker", category: "Containerization", shortDesc: "Platform for developing, shipping, and running containers.", fullDesc: "Docker revolutionizes software delivery by packaging applications into containers.", websiteUrl: "https://docker.com", officialUrl: "https://docker.com" },
+      { id: 3, name: "Kubernetes", logoIcon: "fas fa-cubes", category: "Containerization", shortDesc: "Container orchestration for automated deployment.", fullDesc: "Kubernetes automates containerized application deployment and scaling.", websiteUrl: "https://kubernetes.io", officialUrl: "https://kubernetes.io" },
+      { id: 4, name: "GitHub", logoIcon: "fab fa-github", category: "Version Control", shortDesc: "Code hosting with version control & collaboration.", fullDesc: "GitHub is the world's leading AI-powered developer platform.", websiteUrl: "https://github.com", officialUrl: "https://github.com" },
+      { id: 5, name: "GitLab", logoIcon: "fab fa-gitlab", category: "Version Control", shortDesc: "DevOps platform with built-in CI/CD.", fullDesc: "GitLab provides a single application for the entire DevOps lifecycle.", websiteUrl: "https://gitlab.com", officialUrl: "https://gitlab.com" },
+      { id: 6, name: "Jira", logoIcon: "fab fa-jira", category: "Agile Tools", shortDesc: "Agile project management for software teams.", fullDesc: "Jira by Atlassian is the #1 agile tool for tracking great software.", websiteUrl: "https://atlassian.com/software/jira", officialUrl: "https://atlassian.com/software/jira" },
+      { id: 7, name: "AWS", logoIcon: "fab fa-aws", category: "Cloud", shortDesc: "Comprehensive cloud computing platform.", fullDesc: "Amazon Web Services offers reliable, scalable cloud infrastructure.", websiteUrl: "https://aws.amazon.com", officialUrl: "https://aws.amazon.com" },
+      { id: 8, name: "Prometheus", logoIcon: "fas fa-chart-line", category: "Monitoring", shortDesc: "Open-source monitoring & alerting toolkit.", fullDesc: "Prometheus is a powerful time-series database for observability.", websiteUrl: "https://prometheus.io", officialUrl: "https://prometheus.io" },
+      { id: 9, name: "Terraform", logoIcon: "fas fa-cloud-upload-alt", category: "Cloud", shortDesc: "Infrastructure as Code (IaC) tool.", fullDesc: "Terraform defines and provisions cloud infrastructure declaratively.", websiteUrl: "https://terraform.io", officialUrl: "https://terraform.io" },
+      { id: 10, name: "Ansible", logoIcon: "fas fa-cogs", category: "CI/CD", shortDesc: "IT automation and configuration management.", fullDesc: "Ansible is a simple automation engine for deployment and orchestration.", websiteUrl: "https://ansible.com", officialUrl: "https://ansible.com" },
+      { id: 11, name: "Trello", logoIcon: "fab fa-trello", category: "Agile Tools", shortDesc: "Visual collaboration and task management.", fullDesc: "Trello uses boards, lists, and cards for agile project management.", websiteUrl: "https://trello.com", officialUrl: "https://trello.com" },
+      { id: 12, name: "CircleCI", logoIcon: "fas fa-sync-alt", category: "CI/CD", shortDesc: "Continuous integration & delivery platform.", fullDesc: "CircleCI automates builds, tests, and deployments.", websiteUrl: "https://circleci.com", officialUrl: "https://circleci.com" }
+    ];
+
+    // ---------- GLOBAL STATE ----------
+    let toolsList = [];           // will be loaded from localStorage or default
+    let currentCategory = "All";
+    let searchQuery = "";
+    let showFavoritesOnly = false;
+    let favorites = new Set();
+    let lastFilterState = { category: "All", search: "", favoritesOnly: false };
+    let currentDetailId = null;
+
+    // DOM elements
+    const listView = document.getElementById('listView');
+    const detailView = document.getElementById('detailView');
+    const toolsGrid = document.getElementById('toolsGrid');
+    const categoryContainer = document.getElementById('categoryFiltersContainer');
+    const searchInput = document.getElementById('searchInput');
+    const resultCountSpan = document.getElementById('resultCount');
+    const noResultsDiv = document.getElementById('noResultsMsg');
+    const clearFiltersBtn = document.getElementById('clearFiltersBtn');
+    const homeNavBtn = document.getElementById('homeNavBtn');
+    const favoritesNavBtn = document.getElementById('favoritesNavBtn');
+    const backToListBtn = document.getElementById('backToListBtn');
+    const adminBtn = document.getElementById('adminBtn');
+    const adminModal = document.getElementById('adminModal');
+    const closeModalBtn = document.getElementById('closeModalBtn');
+    const addToolForm = document.getElementById('addToolForm');
+    const resetDefaultBtn = document.getElementById('resetDefaultBtn');
+    const darkToggle = document.getElementById('darkModeToggle');
+
+    // ---------- TOOLS STORAGE ----------
+    function loadTools() {
+      const stored = localStorage.getItem('devops_tools');
+      if (stored) {
+        try {
+          toolsList = JSON.parse(stored);
+        } catch(e) { toolsList = [...DEFAULT_TOOLS]; }
+      } else {
+        toolsList = [...DEFAULT_TOOLS];
+      }
+    }
+    function saveTools() {
+      localStorage.setItem('devops_tools', JSON.stringify(toolsList));
+    }
+    function resetToDefaultTools() {
+      toolsList = JSON.parse(JSON.stringify(DEFAULT_TOOLS));
+      saveTools();
+      // also clear favorites? optional: keep favorites but they refer to old IDs? safer to reset favorites
+      favorites.clear();
+      saveFavorites();
+      // refresh UI
+      refreshAllAfterDataChange();
+    }
+
+    function refreshAllAfterDataChange() {
+      rebuildCategoryFilters();
+      renderToolsList();
+      if (!listView.classList.contains('hidden')) {
+        // already on list
+      } else {
+        // if detail open, go back to list
+        goBackToList();
+      }
+    }
+
+    // Add new tool (admin)
+    function addNewTool(event) {
+      event.preventDefault();
+      const name = document.getElementById('toolName').value.trim();
+      const icon = document.getElementById('toolIcon').value.trim() || "fas fa-plug";
+      const category = document.getElementById('toolCategory').value.trim();
+      const shortDesc = document.getElementById('toolShortDesc').value.trim();
+      const fullDesc = document.getElementById('toolFullDesc').value.trim() || shortDesc;
+      const url = document.getElementById('toolUrl').value.trim();
+      if (!name || !category || !shortDesc || !url) {
+        alert("Please fill all required fields (*)");
+        return;
+      }
+      const newId = Date.now(); // simple unique id
+      const newTool = {
+        id: newId,
+        name: name,
+        logoIcon: icon,
+        category: category,
+        shortDesc: shortDesc,
+        fullDesc: fullDesc,
+        websiteUrl: url,
+        officialUrl: url
+      };
+      toolsList.push(newTool);
+      saveTools();
+      // clear form
+      addToolForm.reset();
+      adminModal.classList.add('hidden');
+      refreshAllAfterDataChange();
+      alert(`✅ Tool "${name}" added successfully!`);
+    }
+
+    // load favorites
+    function loadFavorites() {
+      const stored = localStorage.getItem('devops_favorites');
+      if (stored) {
+        try { favorites = new Set(JSON.parse(stored)); } catch(e) {}
+      }
+    }
+    function saveFavorites() {
+      localStorage.setItem('devops_favorites', JSON.stringify(Array.from(favorites)));
+    }
+
+    function toggleFavorite(toolId, event) {
+      if (event) event.stopPropagation();
+      if (favorites.has(toolId)) favorites.delete(toolId);
+      else favorites.add(toolId);
+      saveFavorites();
+      if (detailView.classList.contains('hidden')) renderToolsList();
+      else if (currentDetailId) renderDetailView(currentDetailId);
+    }
+
+    function getFilteredTools() {
+      let filtered = [...toolsList];
+      if (currentCategory !== "All") filtered = filtered.filter(t => t.category === currentCategory);
+      if (searchQuery.trim()) {
+        const q = searchQuery.trim().toLowerCase();
+        filtered = filtered.filter(t => t.name.toLowerCase().includes(q));
+      }
+      if (showFavoritesOnly) filtered = filtered.filter(t => favorites.has(t.id));
+      return filtered;
+    }
+
+    function updateCountAndEmptyState(filtered) {
+      resultCountSpan.innerText = filtered.length;
+      if (filtered.length === 0) {
+        noResultsDiv.classList.remove('hidden');
+        toolsGrid.classList.add('hidden');
+      } else {
+        noResultsDiv.classList.add('hidden');
+        toolsGrid.classList.remove('hidden');
+      }
+    }
+
+    function renderToolsList() {
+      const filtered = getFilteredTools();
+      updateCountAndEmptyState(filtered);
+      if (filtered.length === 0) { toolsGrid.innerHTML = ''; return; }
+      toolsGrid.innerHTML = filtered.map(tool => `
+        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-md border border-gray-100 dark:border-gray-700 overflow-hidden card-hover">
+          <div class="p-5">
+            <div class="flex justify-between items-start">
+              <div class="flex items-center gap-3"><i class="${tool.logoIcon} text-3xl text-blue-600"></i><h3 class="text-xl font-bold">${tool.name}</h3></div>
+              <button class="favorite-btn text-2xl" data-id="${tool.id}"><i class="${favorites.has(tool.id) ? 'fas fa-heart heart-active' : 'far fa-heart heart-inactive'}"></i></button>
+            </div>
+            <p class="text-gray-600 dark:text-gray-300 text-sm mt-3">${tool.shortDesc}</p>
+            <div class="mt-4 flex flex-wrap gap-2 justify-between items-center">
+              <span class="text-xs font-medium bg-gray-100 dark:bg-gray-700 px-2.5 py-1 rounded-full">${tool.category}</span>
+              <div class="flex gap-2">
+                <button class="details-btn text-sm bg-blue-50 dark:bg-blue-900/30 text-blue-700 px-3 py-1.5 rounded-lg" data-id="${tool.id}"><i class="fas fa-info-circle mr-1"></i>Details</button>
+                <a href="${tool.websiteUrl}" target="_blank" class="text-sm bg-gray-800 text-white px-3 py-1.5 rounded-lg"><i class="fas fa-external-link-alt"></i> Open</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      `).join('');
+      document.querySelectorAll('.favorite-btn').forEach(btn => btn.addEventListener('click', (e) => toggleFavorite(parseInt(btn.dataset.id), e)));
+      document.querySelectorAll('.details-btn').forEach(btn => btn.addEventListener('click', (e) => {
+        const id = parseInt(btn.dataset.id);
+        lastFilterState = { category: currentCategory, search: searchQuery, favoritesOnly: showFavoritesOnly };
+        renderDetailView(id);
+      }));
+    }
+
+    function renderDetailView(toolId) {
+      const tool = toolsList.find(t => t.id === toolId);
+      if (!tool) return;
+      currentDetailId = toolId;
+      listView.classList.add('hidden');
+      detailView.classList.remove('hidden');
+      const detailContainer = document.getElementById('detailContent');
+      detailContainer.innerHTML = `
+        <div class="flex flex-col md:flex-row gap-8">
+          <div class="w-32 h-32 rounded-2xl bg-gradient-to-br from-blue-100 to-indigo-100 dark:from-gray-700 flex items-center justify-center"><i class="${tool.logoIcon} text-6xl text-blue-600"></i></div>
+          <div class="flex-1">
+            <div class="flex justify-between"><h2 class="text-3xl font-extrabold">${tool.name}</h2><button id="detailFavBtn" class="text-3xl"><i class="${favorites.has(tool.id) ? 'fas fa-heart heart-active' : 'far fa-heart heart-inactive'}"></i></button></div>
+            <span class="bg-blue-100 dark:bg-blue-900/40 text-blue-800 px-3 py-1 rounded-full text-sm inline-block mt-2">${tool.category}</span>
+            <p class="mt-5 text-gray-700 dark:text-gray-200 leading-relaxed">${tool.fullDesc}</p>
+            <div class="mt-8 flex gap-3"><a href="${tool.websiteUrl}" target="_blank" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-xl"><i class="fas fa-external-link-alt"></i> Open Official Website</a><button id="detailBackToHome" class="border px-6 py-2.5 rounded-xl">Back to List</button></div>
+          </div>
+        </div>`;
+      document.getElementById('detailFavBtn')?.addEventListener('click', (e) => toggleFavorite(tool.id, e));
+      document.getElementById('detailBackToHome')?.addEventListener('click', () => goBackToList());
+    }
+
+    function goBackToList() {
+      currentCategory = lastFilterState.category;
+      searchQuery = lastFilterState.search;
+      showFavoritesOnly = lastFilterState.favoritesOnly;
+      searchInput.value = searchQuery;
+      listView.classList.remove('hidden');
+      detailView.classList.add('hidden');
+      rebuildCategoryFilters();
+      renderToolsList();
+    }
+
+    function rebuildCategoryFilters() {
+      const categoriesSet = new Set(toolsList.map(t => t.category));
+      const categories = ['All', ...Array.from(categoriesSet).sort()];
+      categoryContainer.innerHTML = '';
+      categories.forEach(cat => {
+        const btn = document.createElement('button');
+        btn.innerText = cat;
+        btn.dataset.cat = cat;
+        btn.className = `filter-chip px-4 py-2 rounded-full text-sm font-medium transition-all ${cat === currentCategory ? 'filter-chip-active' : 'filter-chip-inactive'}`;
+        btn.addEventListener('click', () => {
+          currentCategory = cat;
+          showFavoritesOnly = false;
+          searchQuery = searchInput.value.trim();
+          rebuildCategoryFilters();
+          renderToolsList();
+        });
+        categoryContainer.appendChild(btn);
+      });
+    }
+
+    function resetFilters() {
+      currentCategory = "All";
+      searchQuery = "";
+      showFavoritesOnly = false;
+      searchInput.value = "";
+      rebuildCategoryFilters();
+      renderToolsList();
+    }
+
+    // ADMIN MODAL LOGIC
+    function openAdminModal() {
+      adminModal.classList.remove('hidden');
+    }
+    function closeAdminModal() {
+      adminModal.classList.add('hidden');
+    }
+
+    // dark mode
+    function initDarkMode() {
+      const isDark = localStorage.getItem('darkMode') === 'true';
+      if (isDark) { document.documentElement.classList.add('dark'); document.getElementById('darkIcon')?.classList.replace('fa-moon','fa-sun'); }
+      else { document.documentElement.classList.remove('dark'); document.getElementById('darkIcon')?.classList.replace('fa-sun','fa-moon'); }
+      darkToggle.addEventListener('click', () => {
+        const dark = document.documentElement.classList.toggle('dark');
+        localStorage.setItem('darkMode', dark);
+        const icon = document.getElementById('darkIcon');
+        if (dark) icon.classList.replace('fa-moon','fa-sun');
+        else icon.classList.replace('fa-sun','fa-moon');
+      });
+    }
+
+    function initEventListeners() {
+      searchInput.addEventListener('input', (e) => { searchQuery = e.target.value; renderToolsList(); });
+      clearFiltersBtn.addEventListener('click', resetFilters);
+      homeNavBtn.addEventListener('click', () => { resetFilters(); if (!listView.classList.contains('hidden')) renderToolsList(); else goBackToList(); });
+      favoritesNavBtn.addEventListener('click', () => { currentCategory = "All"; searchQuery = ""; showFavoritesOnly = true; searchInput.value = ""; rebuildCategoryFilters(); renderToolsList(); });
+      backToListBtn.addEventListener('click', goBackToList);
+      adminBtn.addEventListener('click', openAdminModal);
+      closeModalBtn.addEventListener('click', closeAdminModal);
+      adminModal.addEventListener('click', (e) => { if (e.target === adminModal) closeAdminModal(); });
+      addToolForm.addEventListener('submit', addNewTool);
+      resetDefaultBtn.addEventListener('click', () => { if (confirm("⚠️ Reset all tools to default? Your added tools will be lost.")) { resetToDefaultTools(); closeAdminModal(); } });
+    }
+
+    function init() {
+      loadTools();
+      loadFavorites();
+      initEventListeners();
+      initDarkMode();
+      rebuildCategoryFilters();
+      renderToolsList();
+    }
+    init();
+  </script>
+</body>
+</html>
